@@ -20,8 +20,8 @@ button{border:0;border-radius:12px;padding:13px 25px;font-size:16px;font-weight:
 <body>
 <canvas id="game"></canvas>
 <div id="hud"><div id="brand">CITY LIFE <span style="color:white">3D</span></div><div id="stats">体力 <span id="hp">100</span>%<br>状態 <span id="mode">徒歩</span><br>手配度 <span id="wanted">☆☆☆☆☆</span>　弾 <span id="ammo">∞</span><br>街の人 <span id="people">0</span> 人　車 <span id="cars">0</span> 台</div></div>
-<div id="cross"></div><div id="toast"></div>
-<div id="help">WASD／矢印：移動（↑前・↓後・←左・→右）　マウス：視点　Shift：ダッシュ　Space：ジャンプ　E：車　左クリック：発砲</div>
+<div id="cross"></div><div id="toast"></div><div id="mission" style="position:fixed;right:14px;top:14px;max-width:280px;padding:12px 15px;border-radius:12px;background:#07111ddd;border:1px solid #ffffff44;text-shadow:0 2px 4px #000;font-size:13px;line-height:1.6">ミッション <b id="missionName">① 建物に入れ</b><br><span id="missionDesc">入口でFキー</span><br>所持金 $<b id="cash">0</b></div>
+<div id="help">WASD／矢印：移動　マウス：視点　Shift：ダッシュ　Space：ジャンプ　E：車　F：建物／ミッション　左クリック：発砲</div>
 <div id="start"><div id="panel"><h1>CITY LIFE 3D</h1><p>リアルな3D街を探索！銃を撃つと手配度が上がり、警察が追跡してくる。</p><p>WASD／矢印キーで移動。クリックで発砲、近くの車で <b>E</b> を押すと運転できる。手配度が上がると警察が追ってくる！</p><button id="play">ゲームスタート</button><p class="small">PC向け・マウス操作対応</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -48,7 +48,7 @@ function box(w,h,d,material,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE
 const buildingMats=[0xb9b1a2,0x7f9aa8,0xc6c4bb,0x9a8979,0x697c86,0xd2b78d].map(c=>mat(c));
 const buildings=[];
 for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){
- if(Math.abs(gx*34%34)<1||Math.abs(gz*34%34)<1)continue;
+ // Lots between the road grid are buildable.
  const x=gx*34+(Math.random()-.5)*9,z=gz*34+(Math.random()-.5)*9;
  if(Math.abs(x)<20&&Math.abs(z)<20)continue;
  const w=12+Math.random()*9,d=12+Math.random()*9,h=9+Math.random()*35;
@@ -67,6 +67,34 @@ const skin=mat(0xe2b58e),shirt=mat(0x245b9b),pants=mat(0x202b3b),shoe=mat(0x1719
 box(.85,1.05,.42,shirt,0,1.45,0,player);const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),skin);head.position.y=2.15;head.castShadow=true;player.add(head);
 box(.28,.85,.32,pants,-.23,.52,0,player);box(.28,.85,.32,pants,.23,.52,0,player);box(.3,.16,.4,shoe,-.23,.08,.04,player);box(.3,.16,.4,shoe,.23,.08,.04,player);
 player.position.set(2,0,2);
+const buildingDoor=new THREE.Vector3(18,0,18);
+const facade=mat(0xb6a58e),trim=mat(0x4b3328),glass=mat(0x6eafc7,.25,.25);
+box(15,9,13,facade,18,4.5,18);
+box(3.2,4.2,.22,glass,18,2.1,11.38);
+box(4.2,.35,.45,trim,18,4.35,11.15);
+box(2.5,3.8,.25,trim,18,1.9,11.25);
+const interior=new THREE.Group();scene.add(interior);interior.visible=false;
+box(12,.3,12,mat(0x927c63),0,-.15,0,interior);
+box(12,4,.25,mat(0xe2d8c8),0,2,-6,interior);
+box(12,4,.25,mat(0xe2d8c8),0,2,6,interior);
+box(.25,4,12,mat(0xe2d8c8),-6,2,0,interior);
+box(.25,4,12,mat(0xe2d8c8),6,2,0,interior);
+box(2.5,.8,1.2,mat(0x593d2d),-2,.4,-2,interior);
+box(1.2,1.1,1.2,mat(0x3b2921),2,.55,2,interior);
+const pickup=new THREE.Mesh(new THREE.BoxGeometry(.7,.7,.7),new THREE.MeshStandardMaterial({color:0xffd34e,emissive:0x8b5100}));pickup.position.set(0,.5,-3.5);interior.add(pickup);
+let inside=false,mission=0,cash=0;
+const missionNames=['① 建物に入れ','② 荷物を回収','③ 車で目的地へ','ミッション完了！'];
+const missionDescs=['入口でFキー','室内の黄色い荷物の近くでFキー','車に乗って緑のマーカーへ','Fキーで次のミッション'];
+function refreshMission(){document.querySelector('#missionName').textContent=missionNames[mission];document.querySelector('#missionDesc').textContent=missionDescs[mission];document.querySelector('#cash').textContent=cash;}
+const marker=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,.18,32),new THREE.MeshBasicMaterial({color:0x43ff91,transparent:true,opacity:.65}));marker.position.set(85,.15,85);scene.add(marker);
+function interact(){
+ if(mission===3){mission=0;pickup.visible=true;interior.add(pickup);refreshMission();toast('新しいミッション開始！');return}
+ if(!inside&&mission===0&&player.position.distanceTo(buildingDoor)<12){inside=true;player.position.set(0,0,0);interior.position.set(18,0,18);interior.visible=true;mission=1;refreshMission();toast('建物に入った！荷物を探そう');return}
+ if(inside&&mission===1&&player.position.distanceTo(new THREE.Vector3(0,0,-3.5))<4){pickup.visible=false;cash+=500;mission=2;inside=false;interior.visible=false;player.position.set(18,0,10);refreshMission();toast('荷物を回収！ $500');return}
+ if(inside&&player.position.distanceTo(new THREE.Vector3(0,0,5))<4){inside=false;interior.visible=false;player.position.set(18,0,10);toast('建物から出た');return}
+ toast('建物の入口または荷物に近づいてFキー');
+}
+
 const people=[];const shirts=[0x9c3933,0x387d59,0x8c5da8,0xc18b32,0x3d8197].map(c=>mat(c));
 function makePerson(x,z){const g=new THREE.Group();scene.add(g);box(.62,.9,.34,shirts[Math.floor(Math.random()*shirts.length)],0,1.25,0,g);const h=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),skin);h.position.y=1.85;g.add(h);g.position.set(x,0,z);people.push({g,angle:Math.random()*Math.PI*2,speed:1+Math.random()*1.2,turn:0});}
 for(let i=0;i<34;i++){let x=(Math.random()-.5)*360,z=(Math.random()-.5)*360;makePerson(x,z)}
@@ -74,7 +102,7 @@ const carColors=[0xc43c35,0x2873aa,0xd7d8d6,0x252a31,0xd0a52f,0x39845c].map(c=>m
 const cars=[];
 function makeCar(axis,lane,pos){const g=new THREE.Group();const color=carColors[Math.floor(Math.random()*carColors.length)];box(2.15,.75,4,color,0,.75,0,g);box(1.65,.72,2,mat(0x9bc4d3,.25,.2),0,1.38,-.15,g);for(const x of [-1.05,1.05])for(const z of [-1.3,1.3]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),mat(0x17191b));wh.rotation.z=Math.PI/2;wh.position.set(x,.42,z);g.add(wh)}const light=mat(0xfff0c5);box(.5,.18,.05,light,-.62,.8,2.02,g);box(.5,.18,.05,light,.62,.8,2.02,g);scene.add(g);cars.push({g,axis,lane,s:pos,speed:8+Math.random()*8,occupied:false});}
 for(let i=0;i<18;i++){const p=roads[Math.floor(Math.random()*roads.length)];makeCar(i%2===0?'x':'z',p,(Math.random()-.5)*420)}
-const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')enterCar();});addEventListener('keyup',e=>keys[e.code]=false);
+const keys={};addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();keys[e.code]=true;if(e.code==='KeyE')enterCar();if(e.code==='KeyF')interact();});addEventListener('keyup',e=>keys[e.code]=false);
 let yaw=0,pitch=-.15,locked=false,inCar=null,velocityY=0,hp=100,wanted=0,lastShot=0;
 const toast=t=>{const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1700)};
 document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';canvas.requestPointerLock?.()};
@@ -109,7 +137,7 @@ function enterCar(){if(inCar){inCar.occupied=false;player.position.copy(inCar.g.
      box(2.2,.8,4,white,0,.75,0,g);box(1.7,.65,1.9,mat(0x8ba9bb,.25,.3),0,1.38,-.15,g);
      box(.65,.13,.25,red,-.4,1.9,0,g);box(.65,.13,.25,blue,.4,1.9,0,g);
      box(.35,.18,.05,body,-.7,.8,2.03,g);box(.35,.18,.05,body,.7,.8,2.03,g);
-     scene.add(g);g.position.set(player.position.x+35+Math.random()*15,0,player.position.z+35+Math.random()*15);police.push({g,speed:7+wanted*1.3});
+     scene.add(g);g.position.set(player.position.x+35+Math.random()*15,0,player.position.z+35+Math.random()*15);const lr=new THREE.Mesh(new THREE.BoxGeometry(.55,.18,.35),new THREE.MeshBasicMaterial({color:0xff2020,emissive:0xaa0000}));lr.position.set(-.38,1.95,0);g.add(lr);const lb=new THREE.Mesh(new THREE.BoxGeometry(.55,.18,.35),new THREE.MeshBasicMaterial({color:0x207bff,emissive:0x003399}));lb.position.set(.38,1.95,0);g.add(lb);police.push({g,speed:9+wanted*2,lr,lb,phase:Math.random()*6});
    }
  }
  const clock=new THREE.Clock();
@@ -121,8 +149,8 @@ function update(dt){
  else{let move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar((keys.ShiftLeft?13:7)*dt);player.position.add(move);player.rotation.y=Math.atan2(move.x,move.z)}if(keys.Space&&player.position.y<=.01)velocityY=7;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0}
 
  for(let i=tracers.length-1;i>=0;i--){tracers[i].life-=dt;if(tracers[i].life<=0){scene.remove(tracers[i].line);tracers.splice(i,1)}}
- for(const p of police){const target=player.position.clone().sub(p.g.position);target.y=0;const d=target.length();if(d>2){target.normalize();p.g.position.addScaledVector(target,p.speed*dt);p.g.rotation.y=Math.atan2(target.x,target.z)}if(d<4){hp=Math.max(0,hp-dt*5);if(hp===0)toast('逮捕された！逃げて距離を取ろう');}}
- const target=inCar?inCar.g.position:player.position;const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
+ for(let i=police.length-1;i>=0;i--){const p=police[i];p.phase+=dt*9;p.lr.visible=Math.sin(p.phase)>0;p.lb.visible=!p.lr.visible;const chase=inCar?inCar.g.position:player.position;const v=chase.clone().sub(p.g.position);v.y=0;const d=v.length();if(d>3){v.normalize();p.g.position.addScaledVector(v,p.speed*dt);p.g.rotation.y=Math.atan2(v.x,v.z)}if(d<4){hp=Math.max(0,hp-dt*8);if(hp===0)toast('警察に捕まった！');}if(wanted===0&&d>65){scene.remove(p.g);police.splice(i,1)}}
+ const target=inCar?inCar.g.position:(inside?player.position.clone().add(interior.position):player.position);const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
  document.querySelector('#mode').textContent=inCar?'運転中':'徒歩';document.querySelector('#people').textContent=people.length;document.querySelector('#cars').textContent=cars.length;document.querySelector('#hp').textContent=Math.round(hp);document.querySelector('#wanted').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);
 }
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}animate();
