@@ -65,7 +65,7 @@ for(let i=0;i<100;i++){const x=(Math.random()-.5)*420,z=(Math.random()-.5)*420;i
 // Sidewalks, street lamps and richer city details
 const curbMat=mat(0xaaa99f),metalMat=mat(0x343b40,.32,.72),lampMat=new THREE.MeshStandardMaterial({color:0xffedbf,emissive:0xffd27a,emissiveIntensity:1.2});
 for(const p of roads){for(const side of [-1,1]){const curbA=box(500,.22,.65,curbMat,0,.12,p+side*6.45);const curbB=box(.65,.22,500,curbMat,p+side*6.45,.12,0);}}
-for(let x=-204;x<=204;x+=34){for(let z=-204;z<=204;z+=34){if(Math.random()<.38)continue;for(const side of [-1,1]){const lx=x+side*8.2,lz=z+8.2;box(.18,5,.18,metalMat,lx,2.5,lz);box(1.4,.12,.16,metalMat,lx+.58,4.95,lz);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),lampMat);bulb.position.set(lx+1.2,4.83,lz);scene.add(bulb);}}}
+for(let x=-204;x<=204;x+=68){for(let z=-204;z<=204;z+=68){for(const side of [-1,1]){const lx=x+side*8.2,lz=z+8.2;box(.18,5,.18,metalMat,lx,2.5,lz);box(1.4,.12,.16,metalMat,lx+.58,4.95,lz);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),lampMat);bulb.position.set(lx+1.2,4.83,lz);scene.add(bulb);}}}
 for(const b of buildings){const roofY=b.h+.12;box(b.w*.72,.25,b.d*.72,mat(0x555b60),b.x,roofY,b.z);if(b.h>18){box(2,1.6,2,mat(0x737b80),b.x-b.w*.2,b.h+1,b.z);box(1.4,.7,1.4,mat(0x41494e),b.x+b.w*.2,b.h+.55,b.z+.5);}}
 // player
 const player=new THREE.Group();scene.add(player);
