@@ -31,7 +31,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWi
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bbbd0);scene.fog=new THREE.Fog(0x9bbbd0,125,390);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
-scene.add(new THREE.HemisphereLight(0xd9edff,0x394536,2.15));\nconst fillLight=new THREE.DirectionalLight(0xb8d8ff,.65);fillLight.position.set(55,35,-60);scene.add(fillLight);
+scene.add(new THREE.HemisphereLight(0xd9edff,0x394536,2.15));
+const fillLight=new THREE.DirectionalLight(0xb8d8ff,.65);fillLight.position.set(55,35,-60);scene.add(fillLight);
 const sun=new THREE.DirectionalLight(0xfff0d2,2.3);sun.position.set(-45,80,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-110;sun.shadow.camera.right=110;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;scene.add(sun);
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x597c55));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -60,7 +61,12 @@ for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){
  }
 }
 // street trees
-for(let i=0;i<100;i++){const x=(Math.random()-.5)*420,z=(Math.random()-.5)*420;if(roads.some(p=>Math.abs(x-p)<9||Math.abs(z-p)<9))continue;box(.55,3,.55,mat(0x65472d),x,1.5,z);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.15,2),mat(0x39734a,.92));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown);}\n// Sidewalks, street lamps and richer city details\nconst curbMat=mat(0xaaa99f),metalMat=mat(0x343b40,.32,.72),lampMat=new THREE.MeshStandardMaterial({color:0xffedbf,emissive:0xffd27a,emissiveIntensity:1.2});\nfor(const p of roads){for(const side of [-1,1]){const curbA=box(500,.22,.65,curbMat,0,.12,p+side*6.45);const curbB=box(.65,.22,500,curbMat,p+side*6.45,.12,0);}}\nfor(let x=-204;x<=204;x+=34){for(let z=-204;z<=204;z+=34){if(Math.random()<.38)continue;for(const side of [-1,1]){const lx=x+side*8.2,lz=z+8.2;box(.18,5,.18,metalMat,lx,2.5,lz);box(1.4,.12,.16,metalMat,lx+.58,4.95,lz);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),lampMat);bulb.position.set(lx+1.2,4.83,lz);scene.add(bulb);}}}\nfor(const b of buildings){const roofY=b.h+.12;box(b.w*.72,.25,b.d*.72,mat(0x555b60),b.x,roofY,b.z);if(b.h>18){box(2,1.6,2,mat(0x737b80),b.x-b.w*.2,b.h+1,b.z);box(1.4,.7,1.4,mat(0x41494e),b.x+b.w*.2,b.h+.55,b.z+.5);}}
+for(let i=0;i<100;i++){const x=(Math.random()-.5)*420,z=(Math.random()-.5)*420;if(roads.some(p=>Math.abs(x-p)<9||Math.abs(z-p)<9))continue;box(.55,3,.55,mat(0x65472d),x,1.5,z);const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(2.15,2),mat(0x39734a,.92));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown);}
+// Sidewalks, street lamps and richer city details
+const curbMat=mat(0xaaa99f),metalMat=mat(0x343b40,.32,.72),lampMat=new THREE.MeshStandardMaterial({color:0xffedbf,emissive:0xffd27a,emissiveIntensity:1.2});
+for(const p of roads){for(const side of [-1,1]){const curbA=box(500,.22,.65,curbMat,0,.12,p+side*6.45);const curbB=box(.65,.22,500,curbMat,p+side*6.45,.12,0);}}
+for(let x=-204;x<=204;x+=34){for(let z=-204;z<=204;z+=34){if(Math.random()<.38)continue;for(const side of [-1,1]){const lx=x+side*8.2,lz=z+8.2;box(.18,5,.18,metalMat,lx,2.5,lz);box(1.4,.12,.16,metalMat,lx+.58,4.95,lz);const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),lampMat);bulb.position.set(lx+1.2,4.83,lz);scene.add(bulb);}}}
+for(const b of buildings){const roofY=b.h+.12;box(b.w*.72,.25,b.d*.72,mat(0x555b60),b.x,roofY,b.z);if(b.h>18){box(2,1.6,2,mat(0x737b80),b.x-b.w*.2,b.h+1,b.z);box(1.4,.7,1.4,mat(0x41494e),b.x+b.w*.2,b.h+.55,b.z+.5);}}
 // player
 const player=new THREE.Group();scene.add(player);
 const skin=mat(0xe2b58e),shirt=mat(0x245b9b),pants=mat(0x202b3b),shoe=mat(0x17191d);
