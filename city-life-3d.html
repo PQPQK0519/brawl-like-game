@@ -104,7 +104,7 @@ function enterCar(){if(inCar){inCar.occupied=false;player.position.copy(inCar.g.
  document.addEventListener('mousedown',e=>{if(e.button===0&&locked)shoot()});
  const police=[];
  function spawnPoliceIfNeeded(){
-   while(police.length<Math.max(0,wanted-1)){
+   while(police.length<wanted){
      const g=new THREE.Group();const body=mat(0x172b4d,.35,.35),white=mat(0xe7edf1),red=mat(0xe63a35),blue=mat(0x278cff);
      box(2.2,.8,4,white,0,.75,0,g);box(1.7,.65,1.9,mat(0x8ba9bb,.25,.3),0,1.38,-.15,g);
      box(.65,.13,.25,red,-.4,1.9,0,g);box(.65,.13,.25,blue,.4,1.9,0,g);
