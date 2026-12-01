@@ -19,10 +19,10 @@ button{border:0;border-radius:12px;padding:13px 25px;font-size:16px;font-weight:
 </head>
 <body>
 <canvas id="game"></canvas>
-<div id="hud"><div id="brand">CITY LIFE <span style="color:white">3D</span></div><div id="stats">体力 <span id="hp">100</span>%<br>状態 <span id="mode">徒歩</span><br>街の人 <span id="people">0</span> 人　車 <span id="cars">0</span> 台</div></div>
+<div id="hud"><div id="brand">CITY LIFE <span style="color:white">3D</span></div><div id="stats">体力 <span id="hp">100</span>%<br>状態 <span id="mode">徒歩</span><br>手配度 <span id="wanted">☆☆☆☆☆</span>　弾 <span id="ammo">∞</span><br>街の人 <span id="people">0</span> 人　車 <span id="cars">0</span> 台</div></div>
 <div id="cross"></div><div id="toast"></div>
-<div id="help">WASD：移動　マウス：視点　Shift：ダッシュ　Space：ジャンプ　E：車に乗る／降りる　クリック：視点操作</div>
-<div id="start"><div id="panel"><h1>CITY LIFE 3D</h1><p>自由に歩き回れる3Dオープンシティ。人々が歩き、車が道路を走る街を探索しよう！</p><p>WASDで移動、マウスで周囲を見る。近くの車で <b>E</b> を押すと運転できるよ。</p><button id="play">ゲームスタート</button><p class="small">PC向け・マウス操作対応</p></div></div>
+<div id="help">WASD／矢印：移動（↑前・↓後・←左・→右）　マウス：視点　Shift：ダッシュ　Space：ジャンプ　E：車　左クリック：発砲</div>
+<div id="start"><div id="panel"><h1>CITY LIFE 3D</h1><p>リアルな3D街を探索！銃を撃つと手配度が上がり、警察が追跡してくる。</p><p>WASD／矢印キーで移動。クリックで発砲、近くの車で <b>E</b> を押すと運転できる。手配度が上がると警察が追ってくる！</p><button id="play">ゲームスタート</button><p class="small">PC向け・マウス操作対応</p></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const canvas=document.querySelector('#game');
@@ -75,22 +75,55 @@ const cars=[];
 function makeCar(axis,lane,pos){const g=new THREE.Group();const color=carColors[Math.floor(Math.random()*carColors.length)];box(2.15,.75,4,color,0,.75,0,g);box(1.65,.72,2,mat(0x9bc4d3,.25,.2),0,1.38,-.15,g);for(const x of [-1.05,1.05])for(const z of [-1.3,1.3]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),mat(0x17191b));wh.rotation.z=Math.PI/2;wh.position.set(x,.42,z);g.add(wh)}const light=mat(0xfff0c5);box(.5,.18,.05,light,-.62,.8,2.02,g);box(.5,.18,.05,light,.62,.8,2.02,g);scene.add(g);cars.push({g,axis,lane,s:pos,speed:8+Math.random()*8,occupied:false});}
 for(let i=0;i<18;i++){const p=roads[Math.floor(Math.random()*roads.length)];makeCar(i%2===0?'x':'z',p,(Math.random()-.5)*420)}
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')enterCar();});addEventListener('keyup',e=>keys[e.code]=false);
-let yaw=0,pitch=-.15,locked=false,inCar=null,velocityY=0,hp=100;
+let yaw=0,pitch=-.15,locked=false,inCar=null,velocityY=0,hp=100,wanted=0,lastShot=0;
 const toast=t=>{const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1700)};
 document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';canvas.requestPointerLock?.()};
 document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===canvas);
 document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-.65,Math.min(.35,pitch-e.movementY*.0018))});
 canvas.addEventListener('click',()=>{if(!document.querySelector('#start').hidden&&document.querySelector('#start').style.display!=='none')return;if(!locked)canvas.requestPointerLock?.()});
 function enterCar(){if(inCar){inCar.occupied=false;player.position.copy(inCar.g.position);player.position.x+=3;inCar=null;toast('車から降りました');return}let best=null,dist=5;for(const c of cars){if(c.occupied)continue;const d=player.position.distanceTo(c.g.position);if(d<dist){dist=d;best=c}}if(best){inCar=best;best.occupied=true;toast('車に乗りました！ WASDで運転');}else toast('近くに車がありません');}
-const clock=new THREE.Clock();
+
+ // Third-person handgun model
+ const gun=new THREE.Group();player.add(gun);gun.position.set(.48,1.52,.28);
+ box(.16,.16,.62,mat(0x252a30,.3,.65),0,0,.18,gun);
+ box(.13,.24,.2,mat(0x17191d),0,-.16,.02,gun);
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.07,8,8),new THREE.MeshBasicMaterial({color:0xffc45b}));muzzle.position.z=.53;muzzle.visible=false;gun.add(muzzle);
+ const tracers=[];
+ function shoot(){
+   const now=performance.now();if(now-lastShot<260)return;lastShot=now;
+   const origin=camera.position.clone();const dir=new THREE.Vector3();camera.getWorldDirection(dir);
+   const end=origin.clone().addScaledVector(dir,85);
+   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([origin,end]),new THREE.LineBasicMaterial({color:0xffdf83,transparent:true,opacity:.95}));
+   scene.add(line);tracers.push({line,life:.09});
+   muzzle.visible=true;setTimeout(()=>muzzle.visible=false,65);
+   try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const ac=new AC(),o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(130,ac.currentTime);o.frequency.exponentialRampToValueAtTime(42,ac.currentTime+.11);g.gain.setValueAtTime(.16,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.12);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}}catch(e){}
+   let hit=false;
+   for(const p of people){const to=p.g.position.clone().add(new THREE.Vector3(0,1.1,0)).sub(origin);const along=to.dot(dir);if(along>0&&along<55&&to.clone().addScaledVector(dir,-along).length()<1.25){scene.remove(p.g);people.splice(people.indexOf(p),1);hit=true;break}}
+   wanted=Math.min(5,wanted+(hit?2:1));toast(hit?'命中！手配度が上がった！':'発砲！警察に見つかった！');spawnPoliceIfNeeded();
+ }
+ document.addEventListener('mousedown',e=>{if(e.button===0&&locked)shoot()});
+ const police=[];
+ function spawnPoliceIfNeeded(){
+   while(police.length<Math.max(0,wanted-1)){
+     const g=new THREE.Group();const body=mat(0x172b4d,.35,.35),white=mat(0xe7edf1),red=mat(0xe63a35),blue=mat(0x278cff);
+     box(2.2,.8,4,white,0,.75,0,g);box(1.7,.65,1.9,mat(0x8ba9bb,.25,.3),0,1.38,-.15,g);
+     box(.65,.13,.25,red,-.4,1.9,0,g);box(.65,.13,.25,blue,.4,1.9,0,g);
+     box(.35,.18,.05,body,-.7,.8,2.03,g);box(.35,.18,.05,body,.7,.8,2.03,g);
+     scene.add(g);g.position.set(player.position.x+35+Math.random()*15,0,player.position.z+35+Math.random()*15);police.push({g,speed:7+wanted*1.3});
+   }
+ }
+ const clock=new THREE.Clock();
 function update(dt){
  for(const c of cars){if(c.occupied)continue;c.s+=c.speed*dt;if(c.s>245)c.s=-245;if(c.axis==='x'){c.g.position.set(c.s,0,c.lane+(c.lane%34>0?3:-3));c.g.rotation.y=c.lane%68===0?0:Math.PI;}else{c.g.position.set(c.lane+(c.lane%34>0?-3:3),0,c.s);c.g.rotation.y=Math.PI/2}}
  for(const p of people){p.turn-=dt;if(p.turn<=0){p.angle+=(Math.random()-.5)*1.8;p.turn=1+Math.random()*3}p.g.position.x+=Math.sin(p.angle)*p.speed*dt;p.g.position.z+=Math.cos(p.angle)*p.speed*dt;p.g.rotation.y=p.angle;if(Math.abs(p.g.position.x)>230||Math.abs(p.g.position.z)>230)p.angle+=Math.PI}
  const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));const right=new THREE.Vector3(forward.z,0,-forward.x);
- if(inCar){const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);inCar.g.rotation.y+=steer*dt*1.7;const dir=new THREE.Vector3(Math.sin(inCar.g.rotation.y),0,Math.cos(inCar.g.rotation.y));const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);inCar.g.position.addScaledVector(dir,throttle*dt*22);inCar.g.position.x=THREE.MathUtils.clamp(inCar.g.position.x,-245,245);inCar.g.position.z=THREE.MathUtils.clamp(inCar.g.position.z,-245,245);player.position.copy(inCar.g.position)}
- else{let move=new THREE.Vector3();if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar((keys.ShiftLeft?13:7)*dt);player.position.add(move);player.rotation.y=Math.atan2(move.x,move.z)}if(keys.Space&&player.position.y<=.01)velocityY=7;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0}
+ if(inCar){const steer=((keys.KeyA||keys.ArrowLeft)?1:0)-((keys.KeyD||keys.ArrowRight)?1:0);inCar.g.rotation.y+=steer*dt*1.7;const dir=new THREE.Vector3(Math.sin(inCar.g.rotation.y),0,Math.cos(inCar.g.rotation.y));const throttle=((keys.KeyW||keys.ArrowUp)?1:0)-((keys.KeyS||keys.ArrowDown)?1:0);inCar.g.position.addScaledVector(dir,throttle*dt*22);inCar.g.position.x=THREE.MathUtils.clamp(inCar.g.position.x,-245,245);inCar.g.position.z=THREE.MathUtils.clamp(inCar.g.position.z,-245,245);player.position.copy(inCar.g.position)}
+ else{let move=new THREE.Vector3();if(keys.KeyW||keys.ArrowUp)move.add(forward);if(keys.KeyS||keys.ArrowDown)move.sub(forward);if(keys.KeyD||keys.ArrowRight)move.add(right);if(keys.KeyA||keys.ArrowLeft)move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar((keys.ShiftLeft?13:7)*dt);player.position.add(move);player.rotation.y=Math.atan2(move.x,move.z)}if(keys.Space&&player.position.y<=.01)velocityY=7;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0}
+
+ for(let i=tracers.length-1;i>=0;i--){tracers[i].life-=dt;if(tracers[i].life<=0){scene.remove(tracers[i].line);tracers.splice(i,1)}}
+ for(const p of police){const target=player.position.clone().sub(p.g.position);target.y=0;const d=target.length();if(d>2){target.normalize();p.g.position.addScaledVector(target,p.speed*dt);p.g.rotation.y=Math.atan2(target.x,target.z)}if(d<4){hp=Math.max(0,hp-dt*5);if(hp===0)toast('逮捕された！逃げて距離を取ろう');}}
  const target=inCar?inCar.g.position:player.position;const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
- document.querySelector('#mode').textContent=inCar?'運転中':'徒歩';document.querySelector('#people').textContent=people.length;document.querySelector('#cars').textContent=cars.length;document.querySelector('#hp').textContent=hp;
+ document.querySelector('#mode').textContent=inCar?'運転中':'徒歩';document.querySelector('#people').textContent=people.length;document.querySelector('#cars').textContent=cars.length;document.querySelector('#hp').textContent=Math.round(hp);document.querySelector('#wanted').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);
 }
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}animate();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
