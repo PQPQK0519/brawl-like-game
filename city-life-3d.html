@@ -49,7 +49,7 @@ const buildingMats=[0xb9b1a2,0x7f9aa8,0xc6c4bb,0x9a8979,0x697c86,0xd2b78d].map(c
 const buildings=[];
 for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){
  // Lots between the road grid are buildable.
- const x=gx*34+(Math.random()-.5)*9,z=gz*34+(Math.random()-.5)*9;
+ const x=gx*34+17+(Math.random()-.5)*9,z=gz*34+17+(Math.random()-.5)*9;if(Math.abs(x-18)<18&&Math.abs(z-18)<18)continue;
  if(Math.abs(x)<20&&Math.abs(z)<20)continue;
  const w=12+Math.random()*9,d=12+Math.random()*9,h=9+Math.random()*35;
  const b=box(w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)],x,h/2,z);buildings.push({x,z,w,d,h});
@@ -150,7 +150,7 @@ function update(dt){
 
  for(let i=tracers.length-1;i>=0;i--){tracers[i].life-=dt;if(tracers[i].life<=0){scene.remove(tracers[i].line);tracers.splice(i,1)}}
  for(let i=police.length-1;i>=0;i--){const p=police[i];p.phase+=dt*9;p.lr.visible=Math.sin(p.phase)>0;p.lb.visible=!p.lr.visible;const chase=inCar?inCar.g.position:player.position;const v=chase.clone().sub(p.g.position);v.y=0;const d=v.length();if(d>3){v.normalize();p.g.position.addScaledVector(v,p.speed*dt);p.g.rotation.y=Math.atan2(v.x,v.z)}if(d<4){hp=Math.max(0,hp-dt*8);if(hp===0)toast('警察に捕まった！');}if(wanted===0&&d>65){scene.remove(p.g);police.splice(i,1)}}
- const target=inCar?inCar.g.position:(inside?player.position.clone().add(interior.position):player.position);const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
+ if(mission===2&&inCar&&inCar.g.position.distanceTo(marker.position)<12){mission=3;cash+=1500;wanted=Math.max(0,wanted-1);refreshMission();toast('ミッション成功！報酬 $1500');}\n const target=inCar?inCar.g.position:(inside?player.position.clone().add(interior.position):player.position);const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
  document.querySelector('#mode').textContent=inCar?'運転中':'徒歩';document.querySelector('#people').textContent=people.length;document.querySelector('#cars').textContent=cars.length;document.querySelector('#hp').textContent=Math.round(hp);document.querySelector('#wanted').textContent='★'.repeat(wanted)+'☆'.repeat(5-wanted);
 }
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}animate();
