@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CITY LIFE 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:system-ui,sans-serif;color:#fff}
+#game{display:block;width:100%;height:100%}#hud{position:fixed;inset:14px auto auto 14px;pointer-events:none;text-shadow:0 2px 5px #000}
+#brand{font-size:20px;font-weight:900;letter-spacing:2px;color:#f5d76e}#stats{margin-top:7px;padding:9px 12px;background:#07111dcc;border:1px solid #ffffff33;border-radius:10px;font-size:13px;line-height:1.8}
+#help{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);padding:9px 14px;border-radius:10px;background:#07111dcc;border:1px solid #ffffff33;font-size:12px;text-align:center;max-width:95vw}
+#toast{position:fixed;top:18%;left:50%;transform:translateX(-50%);font-size:18px;font-weight:800;background:#111d;padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0008;pointer-events:none}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#07111dbb,#07111dee);z-index:5}
+#panel{max-width:520px;margin:20px;padding:28px;border:1px solid #ffffff44;border-radius:18px;background:#101d2aee;text-align:center;box-shadow:0 20px 80px #0009}
+#panel h1{font-size:32px;margin:0 0 8px;color:#f5d76e}#panel p{line-height:1.7;color:#d5e0e9}
+button{border:0;border-radius:12px;padding:13px 25px;font-size:16px;font-weight:800;background:#f5d76e;color:#17212b;cursor:pointer}
+.small{font-size:12px;color:#aebdca}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="brand">CITY LIFE <span style="color:white">3D</span></div><div id="stats">体力 <span id="hp">100</span>%<br>状態 <span id="mode">徒歩</span><br>街の人 <span id="people">0</span> 人　車 <span id="cars">0</span> 台</div></div>
+<div id="cross"></div><div id="toast"></div>
+<div id="help">WASD：移動　マウス：視点　Shift：ダッシュ　Space：ジャンプ　E：車に乗る／降りる　クリック：視点操作</div>
+<div id="start"><div id="panel"><h1>CITY LIFE 3D</h1><p>自由に歩き回れる3Dオープンシティ。人々が歩き、車が道路を走る街を探索しよう！</p><p>WASDで移動、マウスで周囲を見る。近くの車で <b>E</b> を押すと運転できるよ。</p><button id="play">ゲームスタート</button><p class="small">PC向け・マウス操作対応</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bb7d6);scene.fog=new THREE.Fog(0x8bb7d6,95,260);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+scene.add(new THREE.HemisphereLight(0xd9edff,0x536044,2));
+const sun=new THREE.DirectionalLight(0xfff0d2,2.3);sun.position.set(-45,80,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-110;sun.shadow.camera.right=110;sun.shadow.camera.top=110;sun.shadow.camera.bottom=-110;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0x597c55));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const roadMat=mat(0x303942),lineMat=mat(0xe8dca6),sideMat=mat(0x9a9c94);
+const roads=[];
+for(let i=-3;i<=3;i++){
+ const p=i*34;
+ const road1=new THREE.Mesh(new THREE.PlaneGeometry(500,12),roadMat);road1.rotation.x=-Math.PI/2;road1.position.set(0,.025,p);scene.add(road1);
+ const road2=new THREE.Mesh(new THREE.PlaneGeometry(12,500),roadMat);road2.rotation.x=-Math.PI/2;road2.position.set(p,.026,0);scene.add(road2);
+ for(let k=-7;k<=7;k++){let dash=new THREE.Mesh(new THREE.BoxGeometry(3,.025,.16),lineMat);dash.position.set(k*34,.06,p);scene.add(dash);let dash2=new THREE.Mesh(new THREE.BoxGeometry(.16,.025,3),lineMat);dash2.position.set(p,.06,k*34);scene.add(dash2)}
+ roads.push(p);
+}
+function box(w,h,d,material,x,y,z,parent=scene){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+const buildingMats=[0xb9b1a2,0x7f9aa8,0xc6c4bb,0x9a8979,0x697c86,0xd2b78d].map(c=>mat(c));
+const buildings=[];
+for(let gx=-6;gx<=6;gx++)for(let gz=-6;gz<=6;gz++){
+ if(Math.abs(gx*34%34)<1||Math.abs(gz*34%34)<1)continue;
+ const x=gx*34+(Math.random()-.5)*9,z=gz*34+(Math.random()-.5)*9;
+ if(Math.abs(x)<20&&Math.abs(z)<20)continue;
+ const w=12+Math.random()*9,d=12+Math.random()*9,h=9+Math.random()*35;
+ const b=box(w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)],x,h/2,z);buildings.push({x,z,w,d,h});
+ // windows
+ const win=mat(0x9ed3e0,.35,.25);
+ for(let yy=3;yy<h-2;yy+=3.2)for(let xx=-w/2+1.5;xx<w/2-1;xx+=2.8){
+  box(.95,1.25,.08,win,x+xx,yy,z+d/2+.05);box(.95,1.25,.08,win,x+xx,yy,z-d/2-.05);
+ }
+}
+// street trees
+for(let i=0;i<100;i++){const x=(Math.random()-.5)*420,z=(Math.random()-.5)*420;if(roads.some(p=>Math.abs(x-p)<9||Math.abs(z-p)<9))continue;box(.55,3,.55,mat(0x65472d),x,1.5,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,8,7),mat(0x39734a));crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
+// player
+const player=new THREE.Group();scene.add(player);
+const skin=mat(0xe2b58e),shirt=mat(0x245b9b),pants=mat(0x202b3b),shoe=mat(0x17191d);
+box(.85,1.05,.42,shirt,0,1.45,0,player);const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),skin);head.position.y=2.15;head.castShadow=true;player.add(head);
+box(.28,.85,.32,pants,-.23,.52,0,player);box(.28,.85,.32,pants,.23,.52,0,player);box(.3,.16,.4,shoe,-.23,.08,.04,player);box(.3,.16,.4,shoe,.23,.08,.04,player);
+player.position.set(2,0,2);
+const people=[];const shirts=[0x9c3933,0x387d59,0x8c5da8,0xc18b32,0x3d8197].map(c=>mat(c));
+function makePerson(x,z){const g=new THREE.Group();scene.add(g);box(.62,.9,.34,shirts[Math.floor(Math.random()*shirts.length)],0,1.25,0,g);const h=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),skin);h.position.y=1.85;g.add(h);g.position.set(x,0,z);people.push({g,angle:Math.random()*Math.PI*2,speed:1+Math.random()*1.2,turn:0});}
+for(let i=0;i<34;i++){let x=(Math.random()-.5)*360,z=(Math.random()-.5)*360;makePerson(x,z)}
+const carColors=[0xc43c35,0x2873aa,0xd7d8d6,0x252a31,0xd0a52f,0x39845c].map(c=>mat(c,.38,.35));
+const cars=[];
+function makeCar(axis,lane,pos){const g=new THREE.Group();const color=carColors[Math.floor(Math.random()*carColors.length)];box(2.15,.75,4,color,0,.75,0,g);box(1.65,.72,2,mat(0x9bc4d3,.25,.2),0,1.38,-.15,g);for(const x of [-1.05,1.05])for(const z of [-1.3,1.3]){const wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),mat(0x17191b));wh.rotation.z=Math.PI/2;wh.position.set(x,.42,z);g.add(wh)}const light=mat(0xfff0c5);box(.5,.18,.05,light,-.62,.8,2.02,g);box(.5,.18,.05,light,.62,.8,2.02,g);scene.add(g);cars.push({g,axis,lane,s:pos,speed:8+Math.random()*8,occupied:false});}
+for(let i=0;i<18;i++){const p=roads[Math.floor(Math.random()*roads.length)];makeCar(i%2===0?'x':'z',p,(Math.random()-.5)*420)}
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')enterCar();});addEventListener('keyup',e=>keys[e.code]=false);
+let yaw=0,pitch=-.15,locked=false,inCar=null,velocityY=0,hp=100;
+const toast=t=>{const el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,1700)};
+document.querySelector('#play').onclick=()=>{document.querySelector('#start').style.display='none';canvas.requestPointerLock?.()};
+document.addEventListener('pointerlockchange',()=>locked=document.pointerLockElement===canvas);
+document.addEventListener('mousemove',e=>{if(!locked)return;yaw-=e.movementX*.0022;pitch=Math.max(-.65,Math.min(.35,pitch-e.movementY*.0018))});
+canvas.addEventListener('click',()=>{if(!document.querySelector('#start').hidden&&document.querySelector('#start').style.display!=='none')return;if(!locked)canvas.requestPointerLock?.()});
+function enterCar(){if(inCar){inCar.occupied=false;player.position.copy(inCar.g.position);player.position.x+=3;inCar=null;toast('車から降りました');return}let best=null,dist=5;for(const c of cars){if(c.occupied)continue;const d=player.position.distanceTo(c.g.position);if(d<dist){dist=d;best=c}}if(best){inCar=best;best.occupied=true;toast('車に乗りました！ WASDで運転');}else toast('近くに車がありません');}
+const clock=new THREE.Clock();
+function update(dt){
+ for(const c of cars){if(c.occupied)continue;c.s+=c.speed*dt;if(c.s>245)c.s=-245;if(c.axis==='x'){c.g.position.set(c.s,0,c.lane+(c.lane%34>0?3:-3));c.g.rotation.y=c.lane%68===0?0:Math.PI;}else{c.g.position.set(c.lane+(c.lane%34>0?-3:3),0,c.s);c.g.rotation.y=Math.PI/2}}
+ for(const p of people){p.turn-=dt;if(p.turn<=0){p.angle+=(Math.random()-.5)*1.8;p.turn=1+Math.random()*3}p.g.position.x+=Math.sin(p.angle)*p.speed*dt;p.g.position.z+=Math.cos(p.angle)*p.speed*dt;p.g.rotation.y=p.angle;if(Math.abs(p.g.position.x)>230||Math.abs(p.g.position.z)>230)p.angle+=Math.PI}
+ const forward=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));const right=new THREE.Vector3(forward.z,0,-forward.x);
+ if(inCar){const steer=(keys.KeyA?1:0)-(keys.KeyD?1:0);inCar.g.rotation.y+=steer*dt*1.7;const dir=new THREE.Vector3(Math.sin(inCar.g.rotation.y),0,Math.cos(inCar.g.rotation.y));const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);inCar.g.position.addScaledVector(dir,throttle*dt*22);inCar.g.position.x=THREE.MathUtils.clamp(inCar.g.position.x,-245,245);inCar.g.position.z=THREE.MathUtils.clamp(inCar.g.position.z,-245,245);player.position.copy(inCar.g.position)}
+ else{let move=new THREE.Vector3();if(keys.KeyW)move.add(forward);if(keys.KeyS)move.sub(forward);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);if(move.lengthSq()){move.normalize().multiplyScalar((keys.ShiftLeft?13:7)*dt);player.position.add(move);player.rotation.y=Math.atan2(move.x,move.z)}if(keys.Space&&player.position.y<=.01)velocityY=7;velocityY-=18*dt;player.position.y=Math.max(0,player.position.y+velocityY*dt);if(player.position.y===0)velocityY=0}
+ const target=inCar?inCar.g.position:player.position;const dist=inCar?10:7.5;const cp=new THREE.Vector3(target.x-Math.sin(yaw)*dist,target.y+(inCar?5:3.4)-pitch*5,target.z-Math.cos(yaw)*dist);camera.position.lerp(cp,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+(inCar?1.5:1.6),target.z);
+ document.querySelector('#mode').textContent=inCar?'運転中':'徒歩';document.querySelector('#people').textContent=people.length;document.querySelector('#cars').textContent=cars.length;document.querySelector('#hp').textContent=hp;
+}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05);update(dt);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
